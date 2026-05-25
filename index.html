@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Der Juweliergeschäft</title>
+<style>
+body{font-family:Arial;margin:0;background:#ffdff0;}
+.header{background:#ff8fc2;padding:15px;color:white;font-size:24px;display:flex;justify-content:space-between;align-items:center}
+.tabs {display:flex;background:#ff6ba8;padding:10px;gap:5px;}
+.tab {flex:1;padding:14px;text-align:center;background:#ff8fc2;color:white;cursor:pointer;border-radius:8px;font-weight:bold;}
+.tab.active {background:#ff4a9c;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
+
+.container {display:none;height:calc(100vh - 135px);}
+.container.active {display:flex;}
+
+.left{width:40%;background:#ffe6ef;padding:20px;text-align:center}
+.right{width:60%;padding:20px;overflow:auto;background:#ffe6ef}
+
+.avatar-container {
+    position: relative;
+    width: 460px;
+    height: 680px;
+    margin: 20px auto;
+    background: #ffe6ef;
+    border-radius: 40px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+.avatar-container img.base {
+    width: 420px;
+    height: 600px;
+    display: block;
+    margin: 40px auto 0;
+    z-index: 1;
+}
+.worn-item {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.item {
+    display:inline-block;background:white;
+    padding:12px;margin:8px;border-radius:15px;
+    cursor:pointer;border:2px solid #ff8fc2;
+    text-align:center;
+    width:180px;
+}
+.item img {width:90px;height:90px;object-fit:contain;}
+
+.buy-area {
+    background:#ff8fc2;
+    padding:15px;
+    border-radius:15px;
+    color:white;
+    margin:15px;
+    position:absolute;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    width:92%;
+    z-index: 100;
+}
+.game-card {background:white;padding:30px;border-radius:20px;box-shadow:0 8px 25px rgba(0,0,0,0.1);max-width:520px;margin:20px auto;}
+</style>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+</head>
+<body>
+
+<div class="header">
+💎 Der Juweliergeschäft | Geld: <span id="money">250</span>€
+</div>
+
+<div class="tabs">
+    <div class="tab active" data-tab="0">🛍️ Laden</div>
+    <div class="tab" data-tab="1">👗 Anprobe</div>
+    <div class="tab" data-tab="2">💼 Arbeit</div>
+    <div class="tab" data-tab="3">📖 Wörterbuch</div>
+</div>
+
+<!-- Laden -->
+<div id="shop" class="container active">
+    <div class="right" id="items" style="display:flex;flex-wrap:wrap;justify-content:center;gap:15px;padding:30px 20px 220px 20px; width:100%;"></div>
+    
+    <div class="buy-area">
+        <p><strong>Ich möchte ... kaufen</strong></p>
+        <input type="text" id="buy-input" placeholder="z.B. die Brille" style="width:70%;">
+        <button onclick="buyByText()">Kaufen</button>
+    </div>
+</div>
+
+<!-- Anprobe -->
+<div id="home" class="container">
+    <div class="left">
+        <h2>👗 Anprobe</h2>
+        <div class="avatar-container" id="avatar">
+            <img src="images/girl_base.png" class="base" alt="Mädchen">
+            <div id="layers"></div>
+        </div>
+        
+    </div>
+    <div class="right">
+        <h3>Inventar</h3>
+        <div id="inventory"></div>
+    </div>
+</div>
+
+<!-- Arbeit -->
+<div id="work" class="container">
+    <div class="left" style="width:100%;padding:20px;text-align:center;">
+        <h2>💼 Arbeit</h2>
+        <button onclick="startGame(1)" style="padding:12px 20px;margin:8px;">1. Bild → Wort</button>
+        <button onclick="startGame(2)" style="padding:12px 20px;margin:8px;">2. Singular → Plural</button>
+        <button onclick="startGame(3)" style="padding:12px 20px;margin:8px;">3. Русский → Deutsch</button>
+        <div id="game-area" style="margin-top:30px;"></div>
+    </div>
+</div>
+
+<!-- Wörterbuch -->
+<div id="dictionary" class="container">
+    <div class="left" style="width:100%;padding:20px;">
+        <h2>📖 Wörterbuch</h2>
+        <div id="dict-list"></div>
+    </div>
+</div>
+
+<script>
+// ==================== ДАННЫЕ ====================
+const itemsData = [
+    {id:"brille", name:"die Brille", plural:"die Brillen", ru:"Очки", price:28, shopImg:"images/brille.png", wornImg:"images/brille.png"},
+    {id:"perlenohrring", name:"der Perlenohrring", plural:"die Perlenohrringe", ru:"Жемчужные сережки", price:32, shopImg:"images/perlenohrring.png", wornImg:"images/perlenohrring.png"},
+    {id:"piercing", name:"das Piercing", plural:"die Piercings", ru:"Пирсинг", price:18, shopImg:"images/piercing.png", wornImg:"images/piercing.png"},
+    {id:"perlenkollier", name:"das Perlenkollier", plural:"die Perlenkolliers", ru:"Жемчужное колье", price:45, shopImg:"images/perlenkollier.png", wornImg:"images/perlenkollier.png"},
+    {id:"brosche", name:"die Brosche", plural:"die Broschen", ru:"Брошь", price:25, shopImg:"images/brosche.png", wornImg:"images/brosche.png"},
+    {id:"creolen", name:"die Creole", plural:"die Creolen", ru:"Сережки-кольца", price:30, shopImg:"images/creolen.png", wornImg:"images/creolen.png"},
+    {id:"diamantring", name:"der Diamantring", plural:"die Diamantringe", ru:"Бриллиантовое кольцо", price:50, shopImg:"images/diamantring.png", wornImg:"images/diamantring.png"},
+    {id:"ehering", name:"der Ehering", plural:"die Eheringe", ru:"Обручальное кольцо", price:35, shopImg:"images/ehering.png", wornImg:"images/ehering.png"},
+    {id:"silberring", name:"der Silberring", plural:"die Silberringe", ru:"Серебряное кольцо", price:22, shopImg:"images/silberring.png", wornImg:"images/silberring.png"},
+    {id:"ohrring", name:"der Ohrring", plural:"die Ohrringe", ru:"Сережки", price:26, shopImg:"images/ohrring.png", wornImg:"images/ohrring.png"},
+    {id:"kette", name:"die Kette", plural:"die Ketten", ru:"Цепочка", price:24, shopImg:"images/kette.png", wornImg:"images/kette.png"},
+    {id:"tiara", name:"das Tiara", plural:"die Tiaren", ru:"Тиара", price:40, shopImg:"images/tiara.png", wornImg:"images/tiara.png"},
+    {id:"krone", name:"die Krone", plural:"die Kronen", ru:"Корона", price:48, shopImg:"images/krone.png", wornImg:"images/krone.png"},
+    {id:"uhr", name:"die Uhr", plural:"die Uhren", ru:"Часы", price:38, shopImg:"images/uhr.png", wornImg:"images/uhr.png"},
+    {id:"siegelring", name:"der Siegelring", plural:"die Siegelringe", ru:"Перстень", price:29, shopImg:"images/siegelring.png", wornImg:"images/siegelring.png"},
+    {id:"anhaenger", name:"der Anhänger", plural:"die Anhänger", ru:"Подвеска", price:27, shopImg:"images/anhaenger.png", wornImg:"images/anhaenger.png"},
+    {id:"armband", name:"das Armband", plural:"die Armbänder", ru:"Браслет", price:23, shopImg:"images/armband.png", wornImg:"images/armband.png"},
+    {id:"spange", name:"die Spange", plural:"die Spangen", ru:"Заколка", price:20, shopImg:"images/spange.png", wornImg:"images/spange.png"}
+];
+
+let money = 250;
+let inventory = [];
+let shopItems = [...itemsData];
+let wornItems = [];
+let currentItem = null;
+let currentGameType = 0;
+let answered = false;
+
+// Магазин
+function renderShop() {
+    const div = document.getElementById("items");
+    div.innerHTML = "";
+    shopItems.forEach(item => {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.innerHTML = `<img src="${item.shopImg}" alt=""><br><strong>${item.name}</strong><br><small>${item.price}€</small>`;
+        div.appendChild(d);
+    });
+}
+
+function buyByText() {
+    const input = document.getElementById("buy-input").value.trim();
+    if (!input) return alert("Введите название!");
+    const found = shopItems.find(item => item.name.toLowerCase() === input.toLowerCase());
+    if (!found) return alert("Такого украшения нет!");
+    if (money < found.price) return alert("Недостаточно денег!");
+
+    money -= found.price;
+    document.getElementById("money").innerText = money;
+    inventory.push(found);
+    shopItems = shopItems.filter(i => i.id !== found.id);
+    renderShop();
+    updateInventories();
+    document.getElementById("buy-input").value = "";
+}
+
+// Примерочная
+function wearItem(item) {
+    if (wornItems.some(w => w.id === item.id)) return;
+    const layers = document.getElementById("layers");
+    const img = document.createElement("img");
+    img.src = item.wornImg;
+    img.className = "worn-item";
+    img.dataset.id = item.id;
+    layers.appendChild(img);
+    wornItems.push({id: item.id, element: img});
+}
+
+function showInventory() {
+    const div = document.getElementById("inventory");
+    div.innerHTML = "";
+    inventory.forEach((item, index) => {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.innerHTML = `
+            <img src="${item.shopImg}" alt=""><br>
+            ${item.name}<br>
+            <button onclick="wearItemByIndex(${index})">Anziehen</button>
+            <button onclick="removeSpecificItem('${item.id}')" style="background:#ff8fc2">Entfernen</button>
+        `;
+        div.appendChild(d);
+    });
+}
+
+function wearItemByIndex(i) { if(inventory[i]) wearItem(inventory[i]); }
+function removeSpecificItem(id) {
+    const idx = wornItems.findIndex(w => w.id === id);
+    if (idx > -1) {
+        wornItems[idx].element.remove();
+        wornItems.splice(idx, 1);
+        showInventory();
+    }
+}
+
+// Wörterbuch
+function showDictionary() {
+    const div = document.getElementById("dict-list");
+    div.innerHTML = "";
+    inventory.forEach(item => {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.style.width = "90%";
+        d.innerHTML = `<strong>${item.name}</strong> / ${item.plural}<br><small>${item.ru}</small>`;
+        div.appendChild(d);
+    });
+}
+
+// Игры (без изменений)
+function startGame(n) {
+    currentGameType = n;
+    const area = document.getElementById("game-area");
+    area.innerHTML = `<div class="game-card" id="game-content"></div>`;
+    loadCurrentGame();
+}
+
+function loadCurrentGame() {
+    if (inventory.length === 0) {
+        document.getElementById("game-content").innerHTML = "<p>Купите украшения в магазине.</p>";
+        return;
+    }
+    answered = false;
+    currentItem = inventory[Math.floor(Math.random() * inventory.length)];
+
+    const content = document.getElementById("game-content");
+    let html = `<h3>`;
+
+    if (currentGameType === 1) html += `Как называется это украшение?`;
+    else if (currentGameType === 2) html += `Напишите множественное число:`;
+    else if (currentGameType === 3) html += `Как будет на немецком?`;
+
+    html += `</h3>`;
+
+    if (currentGameType === 1) html += `<img src="${currentItem.shopImg}" style="width:180px;height:180px;object-fit:contain;margin:20px 0;"><br>`;
+    else if (currentGameType === 2) html += `<p><strong>${currentItem.name}</strong></p>`;
+    else if (currentGameType === 3) html += `<p><strong>${currentItem.ru}</strong></p>`;
+
+    html += `
+        <input type="text" id="game-answer" placeholder="Ваш ответ..." style="width:80%;padding:12px;"><br><br>
+        <button onclick="checkGameAnswer()">Проверить</button>
+        <button onclick="loadCurrentGame()" style="background:#888;">Следующее →</button>
+        <div id="game-result" style="margin-top:20px;min-height:60px;font-size:18px;"></div>
+    `;
+
+    content.innerHTML = html;
+}
+
+function checkGameAnswer() {
+    if (answered || !currentItem) return;
+    answered = true;
+
+    const user = document.getElementById("game-answer").value.trim().toLowerCase();
+    let correct = currentGameType === 2 ? currentItem.plural.toLowerCase() : currentItem.name.toLowerCase();
+
+    const resultDiv = document.getElementById("game-result");
+
+    if (user === correct) {
+        money += 20;
+        document.getElementById("money").innerText = money;
+        resultDiv.innerHTML = `<span style="color:green">✅ Richtig! +20€</span>`;
+    } else {
+        resultDiv.innerHTML = `<span style="color:red">❌ Falsch.<br>Richtig: <b>${correct}</b></span>`;
+    }
+}
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        const n = parseInt(tab.dataset.tab);
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+        const ids = ['shop','home','work','dictionary'];
+        document.getElementById(ids[n]).classList.add('active');
+        
+        if (n === 1) showInventory();
+        if (n === 3) showDictionary();
+    });
+});
+
+function updateInventories() {
+    showInventory();
+    showDictionary();
+}
+
+function saveImage() {
+    html2canvas(document.getElementById("avatar"), {scale: 2, backgroundColor: "#ffe6ef"}).then(canvas => {
+        const a = document.createElement("a");
+        a.download = "mein_schmuck.png";
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+    });
+}
+
+window.onload = () => {
+    renderShop();
+};
+</script>
+</body>
+</html>
